@@ -1,0 +1,30 @@
+# 새바람 홈페이지·서버가 바깥에서 열리는지 10분마다 본다. 안 열리면 이 실행이 실패로 남고, 깃허브가 저장소 주인에게 메일을 보낸다(3시간에 한 번만).
+name: ping
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  actions: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: https://saebaram.kr/
+          API: https://saebaram-api.wondi81.workers.dev/health
+        run: |
+          ok() {
+            curl -fsS -m 20 -o /dev/null "$SITE" || return 1
+            h=$(curl -fsS -m 20 "$API") || return 1
+            case "$h" in *'"d1":false'*) return 1 ;; *'"ok":true'*) return 0 ;; esac
+            return 1
+          }
+          if ok || { sleep 60; ok; }; then echo "열림"; exit 0; fi
+          last=$(gh run list -R "$GITHUB_REPOSITORY" -w ping.yml -s failure -L 1 --json createdAt -q '.[0].createdAt // empty')
+          if [ -n "$last" ] && [ $(( $(date +%s) - $(date -d "$last" +%s) )) -lt 10800 ]; then
+            echo "::warning::아직 안 열림(3시간 안에 이미 알림)"; exit 0
+          fi
+          echo "::error::새바람 홈페이지나 서버가 답하지 않아요. 순서는 설계/장애대응.md"; exit 1
