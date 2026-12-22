@@ -2,7 +2,7 @@
 name: ping
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '7-59/10 * * * *' # 정각은 깃허브가 가장 붐벼 밀리거나 빠진다
   workflow_dispatch:
 permissions:
   actions: read
